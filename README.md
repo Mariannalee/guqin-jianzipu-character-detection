@@ -117,6 +117,8 @@ pip install -r ../PaddleOCR/requirements.txt
 python download_models.py
 ```
 
+macOS 用 python.org 安裝的 Python 如果出現 `CERTIFICATE_VERIFY_FAILED`，先執行「應用程式/Python 3.x/Install Certificates.command」。
+
 模型放在 [Releases](https://github.com/Mariannalee/guqin-jianzipu-character-detection/releases)，也可以手動下載後解壓到 `models/`。
 
 ### 切字與判定
