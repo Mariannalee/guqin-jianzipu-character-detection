@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第三冊測試集標註</title>
+<style>
+  :root { --bg:#fafaf7; --fg:#222; --muted:#777; --line:#ddd; --card:#fff; --accent:#1f6feb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, "PingFang TC", "Heiti TC", sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--card); position:sticky; top:0; }
+  header b { font-size:16px; }
+  .bar { flex:1; min-width:160px; height:8px; background:#eee; border-radius:4px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--accent); width:0; }
+  button, select { font:inherit; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); cursor:pointer; }
+  main { display:flex; flex-wrap:wrap; gap:24px; padding:20px 16px; justify-content:center; }
+  .pane { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; text-align:center; }
+  .pane .cap { color:var(--muted); font-size:13px; margin-bottom:6px; }
+  #tile { width:320px; height:320px; image-rendering:auto; border:1px solid #eee; }
+  #ctx { height:420px; }
+  .choices { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; max-width:900px; margin:0 auto; padding:0 16px; }
+  .choice { padding:12px 8px; border:2px solid var(--line); border-radius:8px; background:var(--card); text-align:center; cursor:pointer; }
+  .choice kbd { display:inline-block; min-width:22px; border:1px solid #bbb; border-radius:4px; padding:0 5px; margin-right:6px; font-size:13px; background:#f3f3f3; }
+  .choice.on { border-color:var(--accent); background:#eaf2ff; }
+  .nav { text-align:center; padding:14px; color:var(--muted); font-size:13px; }
+  details { max-width:900px; margin:10px auto 30px; padding:0 16px; }
+  details summary { cursor:pointer; font-weight:600; }
+  .ex { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 14px; }
+  .ex img { width:72px; height:72px; border:1px solid #eee; }
+  table { border-collapse:collapse; margin:8px 0; }
+  td, th { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  #done { display:none; text-align:center; padding:40px; font-size:18px; }
+  .warn { color:#b35900; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <b>第三冊測試集標註</b>
+  <select id="book"></select>
+  <span id="count"></span>
+  <div class="bar"><div id="fill"></div></div>
+  <span id="unsaved" class="warn"></span>
+  <button id="export">匯出結果</button>
+  <button id="importBtn">匯入結果</button>
+  <input id="importFile" type="file" accept=".json" hidden>
+</header>
+
+<main id="view">
+  <div class="pane"><div class="cap">字圖（要判斷的這一張）</div><img id="tile" alt=""></div>
+  <div class="pane"><div class="cap">它在譜上的位置（紅框）</div><img id="ctx" alt=""></div>
+</main>
+<div id="done">這部譜已經標完了。記得按「匯出結果」存檔。</div>
+
+<div class="choices" id="choices"></div>
+<div class="nav">
+  <span id="where"></span>
+  ← 上一張　→ 下一張　N 跳到下一張未標的　數字鍵 1–5 標註後自動跳下一張
+</div>
+
+<details open>
+  <summary>怎麼判斷（點這裡收合）</summary>
+  <table>
+    <tr><th>選項</th><th>什麼時候選</th></tr>
+    <tr><td>1 四元素</td><td>完整的一個字，剛好由「左上指法＋右上徽位＋包圍符號＋弦數」四部分組成。和原本資料集的「4種元素」同一類。</td></tr>
+    <tr><td>2 五元素以上</td><td>除了這四部分還多了別的，例如左邊帶「氵」。</td></tr>
+    <tr><td>3 不是四元素</td><td>部分少於四個的減字、一般漢字、小註、標點、雜訊。</td></tr>
+    <tr><td>4 切錯</td><td>字圖不是剛好一個字：只切到半個字、裡面有兩個字、或主要是格線框線。看右邊紅框比較容易判斷。<br>只帶到一點點格線或旁邊字的筆畫、但字本身完整，<b>不算切錯</b>，照字本身判斷。</td></tr>
+    <tr><td>5 看不清楚</td><td>墨跡模糊、破損，無法確定是哪一類。不確定時選這個，不要猜。</td></tr>
+  </table>
+  <div>四元素的例子（原本資料集「4種元素」）：</div>
+  <div class="ex" id="exP"></div>
+  <div>五元素的例子（原本資料集「5種元素」）：</div>
+  <div class="ex" id="exF"></div>
+  <p class="warn">結果會自動存在這個瀏覽器裡，但清除瀏覽器資料就會不見。每標完一段請按「匯出結果」，把 JSON 檔存到這個資料夾（測試集標註/）。換電腦或換瀏覽器時，用「匯入結果」接著標。</p>
+</details>
+
+<script src="清單.js"></script>
+<script>
+const LABELS = [["P","四元素"],["F","五元素以上"],["N","不是四元素"],["S","切錯"],["U","看不清楚"]];
+const KEY = "第三冊測試集標註_v1";
+let labels = {};
+try { labels = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+let unsaved = 0;
+try { unsaved = +(localStorage.getItem(KEY + "_unsaved") || 0); } catch (e) {}
+
+const books = [...new Set(ITEMS.map(x => x.b))];
+const sel = document.getElementById("book");
+sel.innerHTML = ['<option value="">全部譜（混在一起）</option>', ...books.map(b => `<option>${b}</option>`)].join("");
+let list = ITEMS, pos = 0;
+
+for (const [tag, id] of [["P","exP"],["F","exF"]])
+  document.getElementById(id).innerHTML = [...Array(8).keys()].map(i => `<img src="範例/${tag}_${i}.png" alt="">`).join("");
+
+const box = document.getElementById("choices");
+box.innerHTML = LABELS.map(([c, n], i) => `<div class="choice" data-c="${c}"><kbd>${i+1}</kbd>${n}</div>`).join("");
+box.onclick = e => { const d = e.target.closest(".choice"); if (d) mark(d.dataset.c); };
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(labels)); localStorage.setItem(KEY + "_unsaved", unsaved); } catch (e) {}
+}
+function nextUnlabeled(from) {
+  for (let k = 0; k < list.length; k++) { const i = (from + k) % list.length; if (!labels[list[i].f]) return i; }
+  return -1;
+}
+function render() {
+  const n = list.filter(x => labels[x.f]).length;
+  document.getElementById("count").textContent = `${n} / ${list.length}`;
+  document.getElementById("fill").style.width = (100 * n / list.length) + "%";
+  document.getElementById("unsaved").textContent = unsaved ? `${unsaved} 張還沒匯出` : "";
+  const item = list[pos];
+  document.getElementById("view").style.display = item ? "" : "none";
+  document.getElementById("done").style.display = item ? "none" : "block";
+  if (!item) return;
+  document.getElementById("tile").src = "字圖/" + item.f;
+  document.getElementById("ctx").src = "上下文/" + item.f + ".jpg";
+  document.getElementById("where").textContent = `第 ${pos+1} 張（${item.b}）`;
+  for (const d of box.children) d.classList.toggle("on", labels[item.f] === d.dataset.c);
+  const nx = list[pos+1];  // 預先載入下一張
+  if (nx) { new Image().src = "字圖/" + nx.f; new Image().src = "上下文/" + nx.f + ".jpg"; }
+}
+function mark(c) {
+  const item = list[pos]; if (!item) return;
+  labels[item.f] = c; unsaved++; save();
+  const nx = nextUnlabeled(pos + 1);
+  if (nx === -1) { pos = list.length; } else if (nx > pos) { pos = nx; } else { pos = Math.min(pos + 1, list.length - 1); }
+  render();
+}
+sel.onchange = () => {
+  list = sel.value ? ITEMS.filter(x => x.b === sel.value) : ITEMS;
+  pos = Math.max(0, nextUnlabeled(0)); if (nextUnlabeled(0) === -1) pos = list.length;
+  render();
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  const k = +e.key;
+  if (k >= 1 && k <= LABELS.length) mark(LABELS[k-1][0]);
+  else if (e.key === "ArrowLeft") { pos = Math.max(0, Math.min(pos, list.length) - 1); render(); }
+  else if (e.key === "ArrowRight") { pos = Math.min(list.length - 1, pos + 1); render(); }
+  else if (e.key === "n" || e.key === "N") { const i = nextUnlabeled(pos + 1); if (i !== -1) { pos = i; render(); } }
+});
+document.getElementById("export").onclick = () => {
+  const out = { 說明: "P=四元素, F=五元素以上, N=不是四元素, S=切錯, U=看不清楚", 匯出時間: new Date().toISOString(), 標註: labels };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+  a.download = "第三冊測試集標註結果.json"; a.click();
+  unsaved = 0; save(); render();
+};
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    Object.assign(labels, d.標註 || d); save();
+    sel.onchange();
+  } catch (err) { alert("讀不到這個檔案：" + err.message); }
+};
+sel.onchange();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# 切字（另需 PaddlePaddle 與 PaddleOCR 原始碼，見 README）
+numpy
+opencv-python
+pymupdf
+pillow
+# 判定與訓練
+torch
+torchvision
+scikit-learn
